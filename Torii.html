@@ -580,7 +580,7 @@ class MB {
       }
     }
   }
-  /* 沿 XY 平面曲线挤出的矩形梁：f(t) → [x, y]，hh 为法向半高，hd 为 z 向半深，slant 为两端顶部外伸 */
+  /* 沿 XY 平面曲线挤出的矩形梁：f(t) → [x, y]，hh 为法向半高，hd 为 z 向半深，slant 为两端顶边外伸 */
   beam(f, n, hh, hd, c, aux, slant) {
     const P = [];
     for (let i = 0; i <= n; i++) {
@@ -588,27 +588,39 @@ class MB {
       const p = f(t), a = f(Math.max(0, t - e)), b = f(Math.min(1, t + e));
       const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
       const ex = i === 0 ? -slant : i === n ? slant : 0;
-      P.push({ tx: (tx / l) * ex, ty: (ty / l) * ex, nx: -ty / l, ny: tx / l, bx: p[0], by: p[1] });
+      /* ux/uy 切向，nx/ny 法向；sx/sy 为该站顶边相对底边的外伸 */
+      P.push({ ux: tx / l, uy: ty / l, sx: (tx / l) * ex, sy: (ty / l) * ex, nx: -ty / l, ny: tx / l, bx: p[0], by: p[1] });
     }
-    const faces = [[1, 1], [-1, -1], [0, 1], [0, -1]];   // [是否顶/底, z 符号]
-    for (const [top, zs] of faces) {
+    /* 顶面与底面：沿 z 展开 */
+    for (const top of [1, -1]) {
       const b0 = this.n;
       for (let i = 0; i <= n; i++) {
         const q = P[i];
-        const nrm = zs !== 0 ? [0, 0, zs] : [q.nx * top, q.ny * top, 0];
-        const ox = zs !== 0 ? 0 : q.nx * hh * top, oy = zs !== 0 ? 0 : q.ny * hh * top;
-        const tx = zs !== 0 ? q.tx * top : q.tx, ty = zs !== 0 ? q.ty * top : q.ty;
-        const z = zs !== 0 ? zs * hd : 0;
-        this.vert([q.bx + ox + tx, q.by + oy + ty, z], nrm, c, aux);
-        this.vert([q.bx - ox, q.by - oy, z], nrm, c, aux);
+        const ox = q.nx * hh * top, oy = q.ny * hh * top;
+        const k = top > 0 ? 1 : 0;                        // 只有顶边在两端外伸
+        const nn = [q.nx * top, q.ny * top, 0];
+        this.vert([q.bx + ox + q.sx * k, q.by + oy + q.sy * k, hd], nn, c, aux);
+        this.vert([q.bx + ox + q.sx * k, q.by + oy + q.sy * k, -hd], nn, c, aux);
       }
       for (let i = 0; i < n; i++) { const a = b0 + i * 2; this.quad(a, a + 1, a + 3, a + 2); }
     }
+    /* 正面与背面：沿法向展开 */
+    for (const zs of [1, -1]) {
+      const b0 = this.n;
+      for (let i = 0; i <= n; i++) {
+        const q = P[i], nn = [0, 0, zs];
+        this.vert([q.bx + q.nx * hh + q.sx, q.by + q.ny * hh + q.sy, zs * hd], nn, c, aux);
+        this.vert([q.bx - q.nx * hh, q.by - q.ny * hh, zs * hd], nn, c, aux);
+      }
+      for (let i = 0; i < n; i++) { const a = b0 + i * 2; this.quad(a, a + 1, a + 3, a + 2); }
+    }
+    /* 两端端面：顶边外伸形成斜切 */
     for (const end of [0, n]) {
-      const q = P[end], sg = end === 0 ? -1 : 1;
-      const nrm = [q.tx === 0 && q.ty === 0 ? sg : (sg * 1), 0, 0];
-      const A = this.vert([q.bx + q.tx, q.by + q.ty, hd], nrm, c, aux), B = this.vert([q.bx + q.tx, q.by + q.ty, -hd], nrm, c, aux);
-      const C = this.vert([q.bx - q.nx * hh, q.by - q.ny * hh, -hd], nrm, c, aux), D = this.vert([q.bx - q.nx * hh, q.by - q.ny * hh, hd], nrm, c, aux);
+      const q = P[end], sg = end === 0 ? -1 : 1, nn = [q.ux * sg, q.uy * sg, 0];
+      const A = this.vert([q.bx + q.nx * hh + q.sx, q.by + q.ny * hh + q.sy, hd], nn, c, aux);
+      const B = this.vert([q.bx + q.nx * hh + q.sx, q.by + q.ny * hh + q.sy, -hd], nn, c, aux);
+      const C = this.vert([q.bx - q.nx * hh, q.by - q.ny * hh, -hd], nn, c, aux);
+      const D = this.vert([q.bx - q.nx * hh, q.by - q.ny * hh, hd], nn, c, aux);
       this.quad(A, B, C, D);
     }
   }
@@ -692,7 +704,6 @@ function torii(mb, S, o) {
     mb.cyl([sg * px, yb, 0], [sg * ax(yt), yt, 0], 0.30 * S, 0.25 * S, seg, o.red, [1, 0, 0]);
     mb.cyl([sg * px, yb, 0], [sg * ax(0.55 * S), 0.55 * S, 0], 0.325 * S, 0.315 * S, seg, o.black, [5, 0, 0]);
     mb.cyl([sg * px, yb - 0.2 * S, 0], [sg * px, 0.03, 0], 0.54 * S, 0.46 * S, 14, o.stone, [0, 0, 0]);
-    mb.cyl([sg * ax(yt), yt, 0], [sg * ax(yt), yt + 0.17 * S, 0], 0.33 * S, 0.33 * S, 18, o.black, [5, 0, 0]);
   }
   mb.box(0, 4.55 * S, 0, 6.2 * S, 0.42 * S, 0.22 * S, o.red, [1, 0, 0]);                 // 贯
   for (const sg of [-1, 1]) for (const s2 of [-1, 1]) mb.box(sg * (px - 0.42 * S), 4.55 * S, s2 * 0.15 * S, 0.5 * S, 0.2 * S, 0.09 * S, o.redD, [1, 0, 0]);   // 楔
@@ -702,9 +713,9 @@ function torii(mb, S, o) {
     mb.box(0, 5.22 * S, s2 * 0.155 * S, 0.48 * S, 0.68 * S, 0.03 * S, o.gold, [4, 0, 0]);
   }
   const sori = (t) => 0.44 * S * Math.pow(Math.abs(2 * t - 1), 2.3);
-  mb.beam((t) => [(t * 2 - 1) * 3.15 * S, 5.88 * S + sori(t)], 18, 0.18 * S, 0.20 * S, o.red, [1, 0, 0], 0);        // 岛木
-  mb.beam((t) => [(t * 2 - 1) * 3.7 * S, 6.22 * S + sori(t)], 22, 0.20 * S, 0.27 * S, o.red, [1, 0, 0], 0.24 * S);   // 笠木
-  mb.beam((t) => [(t * 2 - 1) * 3.92 * S, 6.47 * S + sori(t)], 22, 0.055 * S, 0.33 * S, o.black, [5, 0, 0], 0.26 * S); // 顶盖
+  mb.beam((t) => [(t * 2 - 1) * 3.15 * S, 5.88 * S + sori(t)], 18, 0.18 * S, 0.27 * S, o.red, [1, 0, 0], 0);        // 岛木（进深盖过柱头）
+  mb.beam((t) => [(t * 2 - 1) * 3.7 * S, 6.22 * S + sori(t)], 22, 0.20 * S, 0.33 * S, o.red, [1, 0, 0], 0.24 * S);   // 笠木
+  mb.beam((t) => [(t * 2 - 1) * 3.92 * S, 6.47 * S + sori(t)], 22, 0.055 * S, 0.38 * S, o.black, [5, 0, 0], 0.26 * S); // 顶盖
 }
 
 function shimenawa(mb, halfW, y, sag, s) {
