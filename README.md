@@ -4,6 +4,18 @@
 
 **在线体验：** https://7pibu1goddtbk.space.mcode.cn
 
+## 截图
+
+以下截图均取自本仓库内的 `Torii.html`。
+
+![樱下：樱花掩映下的大鸟居](04-under-sakura.jpg)
+
+| ![廊下近景](01-corridor.jpg)<br>*廊下近景 · 晨雾* | ![远眺：枫树与祠](02-overlook.jpg)<br>*远眺 · 枫树与祠* |
+| --- | --- |
+| ![正望与倒影](03-main-torii.jpg)<br>*正望 · 倒影* | ![雪](05-snow.jpg)<br>*雪* |
+| ![廊下 · 落日](06-dusk-corridor.jpg)<br>*廊下 · 落日* | ![落日逆光](07-dusk-glare.jpg)<br>*落日逆光* |
+| ![漫步模式](08-walk.jpg)<br>*漫步模式* | |
+
 ## 特点
 
 - **单个 HTML 文件**，零外部依赖、零网络资源；几何、材质、纹理全部由代码生成。
